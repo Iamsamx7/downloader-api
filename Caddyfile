@@ -1,0 +1,7 @@
+# Caddy reverse proxy with automatic HTTPS (free Let's Encrypt cert).
+# API_DOMAIN is read from the .env file (e.g. api.yoursite.com).
+# Requires: a DNS A record for that domain pointing at the server's public IP,
+# and ports 80 + 443 open. Caddy fetches and renews the certificate on its own.
+{$API_DOMAIN} {
+	reverse_proxy api:8000
+}

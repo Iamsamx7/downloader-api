@@ -1,17 +1,41 @@
-# For running on a VPS (Oracle Cloud / DigitalOcean / Hetzner).
+# Production stack for a VPS (Oracle Cloud Always Free, etc.)
+#   cp .env.example .env   # then edit it
 #   docker compose up -d --build
-# Configure via a .env file next to this one (see .env.example).
+#
+# Caddy terminates HTTPS for your domain and proxies to the API.
+# The API also stays reachable on http://<server-ip>:8000 for quick testing.
 services:
   api:
     build: .
     restart: always
+    expose:
+      - "8000"          # internal (used by Caddy)
     ports:
-      - "8000:8000"
+      - "8000:8000"     # optional: direct http access for testing; remove later
     environment:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
       - API_KEY=${API_KEY:-}
       - COOKIES_FILE=${COOKIES_FILE:-}
     # To enable YouTube cookies: put cookies.txt next to this file and
-    # uncomment the two lines below + set COOKIES_FILE=/app/cookies.txt in .env
+    # uncomment the next two lines + set COOKIES_FILE=/app/cookies.txt in .env
     # volumes:
     #   - ./cookies.txt:/app/cookies.txt:ro
+
+  caddy:
+    image: caddy:2
+    restart: always
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - API_DOMAIN=${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

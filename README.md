@@ -95,17 +95,21 @@ See `static/index.html` for a complete working example with a progress bar.
 
 ### Option B — Free VPS (Oracle Cloud "Always Free") or any VPS
 
-Always-on, dedicated IP (better for YouTube). On the server:
+Always-on, dedicated IP (better for YouTube), with automatic HTTPS via Caddy.
 
-```bash
-# install Docker, then:
-git clone <your-repo> && cd "DOWNLOADER API"
-cp .env.example .env        # edit: set API_KEY, ALLOWED_ORIGINS
-docker compose up -d --build
-```
+1. Point a DNS **A record** (e.g. `api.yoursite.com`) at the server's public IP.
+2. Open ports **80, 443** (and 8000 for testing) in the firewall.
+3. On the server:
+   ```bash
+   # install Docker, then:
+   git clone <your-repo> && cd "DOWNLOADER API"
+   cp .env.example .env        # set API_DOMAIN, API_KEY, ALLOWED_ORIGINS
+   docker compose up -d --build
+   ```
 
-`restart: always` makes it survive reboots. Put it behind a reverse proxy
-(Caddy/Nginx) or a Cloudflare Tunnel for HTTPS + a domain.
+Caddy fetches a free SSL cert for `API_DOMAIN` automatically. `restart: always`
+makes the whole stack survive reboots. Your API is then live at
+`https://api.yoursite.com`.
 
 ---
 
