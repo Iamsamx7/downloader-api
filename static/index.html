@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Downloader</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0d1117; color: #e6edf3; margin: 0;
+      display: flex; justify-content: center; padding: 48px 16px;
+    }
+    .card {
+      width: 100%; max-width: 720px; background: #161b22;
+      border: 1px solid #30363d; border-radius: 14px; padding: 28px;
+    }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    p.sub { margin: 0 0 24px; color: #8b949e; font-size: 14px; }
+    .row { display: flex; gap: 8px; }
+    input, select, button {
+      font-size: 15px; padding: 11px 13px; border-radius: 9px;
+      border: 1px solid #30363d; background: #0d1117; color: #e6edf3;
+    }
+    input { flex: 1; }
+    button {
+      background: #238636; border-color: #2ea043; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #2ea043; }
+    button:disabled { opacity: .5; cursor: default; }
+    .controls { display: flex; gap: 8px; margin-top: 12px; }
+    .keyrow { margin-top: 10px; }
+    .keyrow input { width: 100%; }
+    .meta {
+      display: none; margin-top: 22px; padding-top: 22px;
+      border-top: 1px solid #30363d; gap: 16px;
+    }
+    .meta img { width: 160px; border-radius: 8px; object-fit: cover; }
+    .meta h3 { margin: 0 0 6px; font-size: 16px; }
+    .meta .small { color: #8b949e; font-size: 13px; }
+    .progress {
+      display: none; height: 8px; margin-top: 18px; border-radius: 6px;
+      background: #21262d; overflow: hidden;
+    }
+    .progress > div {
+      height: 100%; width: 0%; background: #2ea043; transition: width .3s ease;
+    }
+    .status { margin-top: 14px; font-size: 14px; color: #8b949e; min-height: 20px; }
+    .status.err { color: #f85149; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Video Downloader</h1>
+    <p class="sub">Paste a link from YouTube, TikTok, X, Instagram, and more.</p>
+
+    <div class="row">
+      <input id="url" type="text" placeholder="https://..." autocomplete="off" />
+      <button id="info">Fetch</button>
+    </div>
+
+    <div class="controls">
+      <select id="quality">
+        <option value="best">Best quality</option>
+        <option value="1080">1080p</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+        <option value="360">360p</option>
+        <option value="audio">Audio only (mp3)</option>
+      </select>
+      <button id="download">Download</button>
+    </div>
+
+    <div class="keyrow">
+      <input id="apikey" type="password" placeholder="API key (only if the server requires one)" autocomplete="off" />
+    </div>
+
+    <div class="meta" id="meta">
+      <img id="thumb" alt="" />
+      <div>
+        <h3 id="title"></h3>
+        <div class="small" id="uploader"></div>
+        <div class="small" id="duration"></div>
+      </div>
+    </div>
+
+    <div class="progress" id="progress"><div id="bar"></div></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <script>
+    // Same-origin by default; set to your API URL if the site is hosted elsewhere.
+    const API = "";
+
+    const $ = (id) => document.getElementById(id);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    const setStatus = (msg, isErr = false) => {
+      const s = $("status");
+      s.textContent = msg;
+      s.className = "status" + (isErr ? " err" : "");
+    };
+    const setBar = (pct) => {
+      $("progress").style.display = pct == null ? "none" : "block";
+      if (pct != null) $("bar").style.width = pct + "%";
+    };
+    // Attach the API key header only when the field is filled in.
+    const headers = (extra = {}) => {
+      const k = $("apikey").value.trim();
+      if (k) extra["X-API-Key"] = k;
+      return extra;
+    };
+
+    $("info").onclick = async () => {
+      const url = $("url").value.trim();
+      if (!url) return setStatus("Paste a URL first.", true);
+      setStatus("Fetching info…");
+      try {
+        const r = await fetch(API + "/api/info", {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ url }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Failed");
+        $("title").textContent = data.title || "(untitled)";
+        $("uploader").textContent = data.uploader || "";
+        $("duration").textContent = data.duration ? fmt(data.duration) : "";
+        if (data.thumbnail) $("thumb").src = data.thumbnail;
+        $("meta").style.display = "flex";
+        setStatus("Ready. Pick a quality and hit Download.");
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    };
+
+    $("download").onclick = async () => {
+      const url = $("url").value.trim();
+      if (!url) return setStatus("Paste a URL first.", true);
+      const quality = $("quality").value;
+      $("download").disabled = true;
+      setBar(null);
+      setStatus("Starting…");
+      try {
+        // 1) kick off the background job
+        const start = await fetch(API + "/api/download", {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ url, quality, audio_only: quality === "audio" }),
+        });
+        const startData = await start.json();
+        if (!start.ok) throw new Error(startData.detail || "Could not start");
+        const jobId = startData.job_id;
+
+        // 2) poll until finished
+        while (true) {
+          await sleep(1000);
+          const pr = await fetch(API + "/api/jobs/" + jobId, { headers: headers() });
+          const job = await pr.json();
+          if (!pr.ok) throw new Error(job.detail || "Lost the job");
+          if (job.status === "queued") {
+            setStatus("Queued…");
+          } else if (job.status === "downloading") {
+            if (job.phase === "processing") {
+              setBar(100);
+              setStatus("Processing (merging / converting)…");
+            } else {
+              setBar(job.progress);
+              setStatus(
+                "Downloading… " + (job.progress != null ? job.progress + "%" : "")
+              );
+            }
+          } else if (job.status === "finished") {
+            setBar(100);
+            setStatus("Fetching file…");
+            break;
+          } else if (job.status === "error") {
+            throw new Error(job.error || "Download failed");
+          }
+        }
+
+        // 3) download the finished file
+        const fr = await fetch(API + "/api/jobs/" + jobId + "/file", { headers: headers() });
+        if (!fr.ok) {
+          const e = await fr.json().catch(() => ({}));
+          throw new Error(e.detail || "File fetch failed");
+        }
+        const blob = await fr.blob();
+        const name = filenameFrom(fr.headers.get("content-disposition")) || "video";
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setStatus("Done. Saved " + name);
+        setBar(null);
+      } catch (e) {
+        setStatus(e.message, true);
+        setBar(null);
+      } finally {
+        $("download").disabled = false;
+      }
+    };
+
+    function fmt(s) {
+      const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+      return `${m}:${sec.toString().padStart(2, "0")}`;
+    }
+    function filenameFrom(cd) {
+      if (!cd) return null;
+      const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+      return m ? decodeURIComponent(m[1]) : null;
+    }
+  </script>
+</body>
+</html>

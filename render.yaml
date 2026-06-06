@@ -1,0 +1,15 @@
+# Render.com blueprint. Push this repo to GitHub, then in Render:
+# New + -> Blueprint -> pick the repo. It builds the Dockerfile automatically.
+services:
+  - type: web
+    name: downloader-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      # Lock this down to your real site once deployed, e.g. https://yoursite.com
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      # A random API key is generated for you; copy it from the Render dashboard.
+      - key: API_KEY
+        generateValue: true

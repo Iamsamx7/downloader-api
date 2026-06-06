@@ -1,0 +1,17 @@
+# For running on a VPS (Oracle Cloud / DigitalOcean / Hetzner).
+#   docker compose up -d --build
+# Configure via a .env file next to this one (see .env.example).
+services:
+  api:
+    build: .
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
+      - API_KEY=${API_KEY:-}
+      - COOKIES_FILE=${COOKIES_FILE:-}
+    # To enable YouTube cookies: put cookies.txt next to this file and
+    # uncomment the two lines below + set COOKIES_FILE=/app/cookies.txt in .env
+    # volumes:
+    #   - ./cookies.txt:/app/cookies.txt:ro

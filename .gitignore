@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.mp4
+*.mp3
+*.webm
+*.part
+downloads/
+.env
+cookies.txt
