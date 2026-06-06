@@ -10,6 +10,9 @@ services:
       # Lock this down to your real site once deployed, e.g. https://yoursite.com
       - key: ALLOWED_ORIGINS
         value: "*"
-      # A random API key is generated for you; copy it from the Render dashboard.
+      # You set your OWN key in the Render dashboard (kept secret, not in the repo).
       - key: API_KEY
-        generateValue: true
+        sync: false
+      # Optional: path to a YouTube cookies file if you add one later.
+      - key: COOKIES_FILE
+        sync: false
